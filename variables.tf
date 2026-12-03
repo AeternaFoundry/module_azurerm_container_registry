@@ -81,6 +81,14 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.container_registries : (
+        (can(regex("^[a-zA-Z0-9]+$", v.name))) && (length(v.name) >= 5 && length(v.name) <= 50)
+      )
+    ])
+    error_message = "all of: alpha numeric characters only are allowed; must be between 5 and 50 characters"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.container_registries : (
         length(v.resource_group_name) <= 90
       )
     ])
@@ -105,10 +113,34 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.container_registries : (
+        can(regex("^[-\\w._()]+$", v.resource_group_name))
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: must match ^[-\\w._()]+$]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.container_registries : (
+        contains(["Basic", "Standard", "Premium"], v.sku)
+      )
+    ])
+    error_message = "must be one of: Basic, Standard, Premium"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.container_registries : (
         v.georeplications == null || alltrue([for item in v.georeplications : (item.tags == null || (length(item.tags) <= 50))])
       )
     ])
     error_message = "[from tags.Validate: invalid when len(value) > 50]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.container_registries : (
+        v.identity == null || (contains(["UserAssigned", "SystemAssigned", "SystemAssigned, UserAssigned"], v.identity.type))
+      )
+    ])
+    error_message = "must be one of: UserAssigned, SystemAssigned, SystemAssigned, UserAssigned"
   }
   validation {
     condition = alltrue([
@@ -121,10 +153,50 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.container_registries : (
+        v.network_rule_set == null || alltrue([for item in v.network_rule_set : (item.default_action == null || (contains(["Allow", "Deny"], item.default_action)))])
+      )
+    ])
+    error_message = "must be one of: Allow, Deny"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.container_registries : (
+        v.network_rule_set == null || alltrue([for item in v.network_rule_set : (item.ip_rule == null || alltrue([for item in item.ip_rule : (item.action == null || (contains(["Allow"], item.action)))]))])
+      )
+    ])
+    error_message = "must be one of: Allow"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.container_registries : (
+        v.network_rule_set == null || alltrue([for item in v.network_rule_set : (item.ip_rule == null || alltrue([for item in item.ip_rule : (item.ip_range == null || (can(regex("^([0-9]{1,3}\\.){3}[0-9]{1,3}(/([0-9]|[1-2][0-9]|3[0-2]))?$", item.ip_range))))]))])
+      )
+    ])
+    error_message = "must start with IPV4 address and/or slash, number of bits (0-32) as prefix. Example: 127.0.0.1/8"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.container_registries : (
         v.retention_policy_in_days == null || (v.retention_policy_in_days >= 0 && v.retention_policy_in_days <= 365)
       )
     ])
     error_message = "must be between 0 and 365"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.container_registries : (
+        v.network_rule_bypass_option == null || (contains(["AzureServices", "None"], v.network_rule_bypass_option))
+      )
+    ])
+    error_message = "must be one of: AzureServices, None"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.container_registries : (
+        v.role_assignment_mode == null || (contains(["AbacRepositoryPermissions", "LegacyRegistryPermissions"], v.role_assignment_mode))
+      )
+    ])
+    error_message = "must be one of: AbacRepositoryPermissions, LegacyRegistryPermissions"
   }
   validation {
     condition = alltrue([
@@ -134,6 +206,6 @@ EOT
     ])
     error_message = "[from tags.Validate: invalid when len(value) > 50]"
   }
-  # Note: 21 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
+  # Note: 12 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
