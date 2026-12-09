@@ -36,6 +36,11 @@ Optional:
         - ip_rule (optional, block):
             - action (optional)
             - ip_range (optional)
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - read (optional)
+        - update (optional)
 EOT
 
   type = map(object({
@@ -77,6 +82,12 @@ EOT
         ip_range = optional(string)
       })))
     })))
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      read   = optional(string)
+      update = optional(string)
+    }))
   }))
   validation {
     condition = alltrue([
