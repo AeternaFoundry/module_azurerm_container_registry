@@ -48,18 +48,18 @@ EOT
     name                                         = string
     resource_group_name                          = string
     sku                                          = string
-    role_assignment_mode                         = optional(string)
-    retention_policy_in_days                     = optional(number)
-    quarantine_policy_enabled                    = optional(bool)
-    public_network_access_enabled                = optional(bool)
-    network_rule_bypass_option                   = optional(string)
-    export_policy_enabled                        = optional(bool)
-    tags                                         = optional(map(string))
-    data_endpoint_enabled                        = optional(bool)
-    azuread_authentication_as_arm_policy_enabled = optional(bool)
-    anonymous_pull_enabled                       = optional(bool)
     admin_enabled                                = optional(bool)
+    anonymous_pull_enabled                       = optional(bool)
+    azuread_authentication_as_arm_policy_enabled = optional(bool)
+    data_endpoint_enabled                        = optional(bool)
+    export_policy_enabled                        = optional(bool)
     network_rule_bypass_for_tasks_enabled        = optional(bool)
+    network_rule_bypass_option                   = optional(string)
+    public_network_access_enabled                = optional(bool)
+    quarantine_policy_enabled                    = optional(bool)
+    retention_policy_in_days                     = optional(number)
+    role_assignment_mode                         = optional(string)
+    tags                                         = optional(map(string))
     zone_redundancy_enabled                      = optional(bool)
     encryption = optional(list(object({
       identity_client_id = optional(string)
@@ -132,10 +132,26 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.container_registries : (
+        length(trimspace(v.location)) > 0
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.container_registries : (
         contains(["Basic", "Standard", "Premium"], v.sku)
       )
     ])
-    error_message = "must be one of: Basic, Standard, Premium"
+    error_message = "must be one of: \"Basic\", \"Standard\", \"Premium\""
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.container_registries : (
+        v.georeplications == null || alltrue([for item in v.georeplications : (length(trimspace(item.location)) > 0)])
+      )
+    ])
+    error_message = "must not be empty"
   }
   validation {
     condition = alltrue([
@@ -151,7 +167,15 @@ EOT
         v.identity == null || (contains(["UserAssigned", "SystemAssigned", "SystemAssigned, UserAssigned"], v.identity.type))
       )
     ])
-    error_message = "must be one of: UserAssigned, SystemAssigned, SystemAssigned, UserAssigned"
+    error_message = "must be one of: \"UserAssigned\", \"SystemAssigned\", \"SystemAssigned, UserAssigned\""
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.container_registries : (
+        v.identity == null || (v.identity.identity_ids == null || (alltrue([for x in v.identity.identity_ids : can(regex("^(/[^/]+/[^/]+)+$", x))])))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
   }
   validation {
     condition = alltrue([
@@ -167,7 +191,7 @@ EOT
         v.network_rule_set == null || alltrue([for item in v.network_rule_set : (item.default_action == null || (contains(["Allow", "Deny"], item.default_action)))])
       )
     ])
-    error_message = "must be one of: Allow, Deny"
+    error_message = "must be one of: \"Allow\", \"Deny\""
   }
   validation {
     condition = alltrue([
@@ -175,7 +199,7 @@ EOT
         v.network_rule_set == null || alltrue([for item in v.network_rule_set : (item.ip_rule == null || alltrue([for item in item.ip_rule : (item.action == null || (contains(["Allow"], item.action)))]))])
       )
     ])
-    error_message = "must be one of: Allow"
+    error_message = "must be one of: \"Allow\""
   }
   validation {
     condition = alltrue([
@@ -199,7 +223,7 @@ EOT
         v.network_rule_bypass_option == null || (contains(["AzureServices", "None"], v.network_rule_bypass_option))
       )
     ])
-    error_message = "must be one of: AzureServices, None"
+    error_message = "must be one of: \"AzureServices\", \"None\""
   }
   validation {
     condition = alltrue([
@@ -207,7 +231,7 @@ EOT
         v.role_assignment_mode == null || (contains(["AbacRepositoryPermissions", "LegacyRegistryPermissions"], v.role_assignment_mode))
       )
     ])
-    error_message = "must be one of: AbacRepositoryPermissions, LegacyRegistryPermissions"
+    error_message = "must be one of: \"AbacRepositoryPermissions\", \"LegacyRegistryPermissions\""
   }
   validation {
     condition = alltrue([
@@ -217,6 +241,6 @@ EOT
     ])
     error_message = "[from tags.Validate: invalid when len(value) > 50]"
   }
-  # Note: 12 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
+  # Note: 8 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
